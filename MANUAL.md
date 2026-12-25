@@ -623,6 +623,31 @@ A documentação não constitui uma versão independente do software.
 
 As funcionalidades e características descritas estão sujeitas às alterações realizadas nas futuras versões do projeto.
 
+## 24. Comunidade oficial
+
+O GkSorte possui uma comunidade oficial no Discord, destinada à interação entre usuários e ao acompanhamento do projeto.
+
+Por meio da comunidade, os participantes podem:
+
+- Conversar sobre o GkSorte.
+- Compartilhar dúvidas e sugestões.
+- Receber comunicados sobre atualizações.
+- Acompanhar novidades do projeto.
+- Participar de discussões relacionadas ao desenvolvimento.
+
+### 24.1 Acesso à comunidade
+
+**Servidor oficial:** Comunidade GkSorte
+
+**Plataforma:** Discord
+
+**Convite de acesso:**
+
+https://discord.gg/aaTye4mM69
+
+A participação na comunidade está sujeita às regras estabelecidas no próprio servidor.
+
+O servidor é um espaço comunitário independente e não substitui o repositório oficial do projeto.
 ---
 
 **GkSorte**
