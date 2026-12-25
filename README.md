@@ -29,7 +29,7 @@ de 1 a 25.
 
 Entre na pasta do projeto:
 
-    cd ~/GK-Numbers
+    cd ~/GkSorte
 
 Inicie o servidor:
 
