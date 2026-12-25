@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GkSorte</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #0b1020;
+    color: #f8fafc;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 30px 15px;
+}
+
+.container {
+    width: 100%;
+    max-width: 650px;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+header h1 {
+    font-size: 32px;
+    margin-bottom: 8px;
+}
+
+header p {
+    color: #94a3b8;
+}
+
+.status {
+    color: #4ade80;
+    font-size: 13px;
+}
+
+.panel {
+    background: #151e32;
+    padding: 24px;
+    border-radius: 18px;
+    border: 1px solid #26334c;
+}
+
+.info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    color: #cbd5e1;
+    font-size: 14px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+}
+
+.number {
+    background: #26334c;
+    border: 1px solid #34445f;
+    border-radius: 12px;
+    min-height: 62px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 21px;
+    font-weight: bold;
+    transition: .2s;
+}
+
+.number.selected {
+    background: #166534;
+    border-color: #4ade80;
+    color: white;
+    box-shadow: 0 0 12px #22c55e33;
+}
+
+button {
+    width: 100%;
+    border: none;
+    padding: 17px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 22px;
+}
+
+.draw {
+    background: #22c55e;
+    color: #052e16;
+}
+
+.copy {
+    background: #334155;
+    color: white;
+    margin-top: 10px;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: wait;
+}
+
+.result {
+    margin-top: 22px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+footer {
+    text-align: center;
+    color: #64748b;
+    font-size: 12px;
+    margin-top: 25px;
+}
+
+@media(max-width: 400px) {
+    .grid { gap: 7px; }
+    .number { min-height: 53px; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <h1>GkSorte</h1>
+    <p>Sistema de sorteio aleatório</p>
+    <div class="status">● SISTEMA ONLINE</div>
+</header>
+
+<main class="panel">
+
+    <div class="info">
+        <span>UNIVERSO: 01–25</span>
+        <span>SORTEIO: 15</span>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <button class="draw" id="drawButton" onclick="sortear()">
+        SORTEAR 15 NÚMEROS
+    </button>
+
+    <button class="copy" onclick="copiar()">
+        COPIAR RESULTADO
+    </button>
+
+    <div class="result" id="result">
+        Aguardando primeiro sorteio...
+    </div>
+
+</main>
+
+<footer>
+    GkSorte · Execução local
+</footer>
+
+</div>
+
+<script>
+const grid = document.getElementById('grid');
+const result = document.getElementById('result');
+const drawButton = document.getElementById('drawButton');
+
+let numerosSorteados = [];
+
+function renderizar() {
+    grid.innerHTML = '';
+
+    for (let n = 1; n <= 25; n++) {
+        const elemento = document.createElement('div');
+
+        elemento.className = 'number' +
+            (numerosSorteados.includes(n) ? ' selected' : '');
+
+        elemento.textContent = String(n).padStart(2, '0');
+
+        grid.appendChild(elemento);
+    }
+}
+
+async function sortear() {
+    drawButton.disabled = true;
+    drawButton.textContent = 'SORTEANDO...';
+
+    try {
+        const resposta = await fetch('/api/draw', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: '{}'
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok || !dados.success) {
+            throw new Error('Falha no sorteio.');
+        }
+
+        if (
+            dados.numeros.length !== 15 ||
+            new Set(dados.numeros).size !== 15 ||
+            dados.numeros.some(n => !Number.isInteger(n) || n < 1 || n > 25)
+        ) {
+            throw new Error('Resultado inválido.');
+        }
+
+        numerosSorteados = dados.numeros;
+        renderizar();
+
+        result.textContent =
+            'SORTEIO CONCLUÍDO · 15 NÚMEROS';
+
+    } catch (erro) {
+        result.textContent = 'Erro: ' + erro.message;
+    } finally {
+        drawButton.disabled = false;
+        drawButton.textContent = 'SORTEAR 15 NÚMEROS';
+    }
+}
+
+async function copiar() {
+    if (numerosSorteados.length !== 15) {
+        result.textContent = 'Realize um sorteio primeiro.';
+        return;
+    }
+
+    const texto = numerosSorteados
+        .map(n => String(n).padStart(2, '0'))
+        .join(' - ');
+
+    try {
+        await navigator.clipboard.writeText(texto);
+        result.textContent = 'Resultado copiado!';
+    } catch {
+        result.textContent = 'Não foi possível copiar.';
+    }
+}
+
+renderizar();
+</script>
+</body>
+</html>
+
