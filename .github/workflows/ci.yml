@@ -1,0 +1,86 @@
+name: GkSorte CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate GkSorte
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check required files
+        run: |
+          test -f server.js
+          test -f sorteador.js
+          test -f public/index.html
+          test -f LICENSE
+          test -f COPYRIGHT.md
+          test -f README.md
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check sorteador.js
+
+      - name: Start GkSorte server
+        run: |
+          node server.js > /tmp/gksorte-server.log 2>&1 &
+          echo $! > /tmp/gksorte-server.pid
+
+      - name: Test HTTP API
+        run: |
+          trap 'kill "$(cat /tmp/gksorte-server.pid)" 2>/dev/null || true' EXIT
+
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3000/api/health > /tmp/gksorte-health.json; then
+              break
+            fi
+            sleep 1
+          done
+
+          test -s /tmp/gksorte-health.json
+
+          curl -fsS \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -d '{}' \
+            http://127.0.0.1:3000/api/draw \
+            > /tmp/gksorte-draw.json
+
+          node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync("/tmp/gksorte-draw.json", "utf8"));
+            const numbers = data.numeros;
+
+            if (!Array.isArray(numbers) || numbers.length !== 15) {
+              throw new Error("O sorteio não retornou exatamente 15 números.");
+            }
+
+            if (new Set(numbers).size !== 15) {
+              throw new Error("O sorteio contém números repetidos.");
+            }
+
+            if (!numbers.every(n => Number.isInteger(n) && n >= 1 && n <= 25)) {
+              throw new Error("O sorteio contém números fora do intervalo 1–25.");
+            }
+
+            console.log("API OK: 15 números distintos entre 1 e 25.");
+          '
