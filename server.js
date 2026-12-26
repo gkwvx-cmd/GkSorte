@@ -21,6 +21,8 @@ const INDEX_FILE = path.join(PUBLIC_DIR, 'index.html');
 
 const clients = new Map();
 let totalDraws = 0;
+const drawHistory = [];
+const HISTORY_LIMIT = 50;
 let server;
 
 function log(level, message) {
@@ -166,6 +168,17 @@ function handleDraw(req, res) {
             totalDraws++;
 
             const id = randomUUID();
+            const timestamp = new Date().toISOString();
+
+            drawHistory.unshift({
+                id,
+                numeros: [...numeros],
+                timestamp
+            });
+
+            if (drawHistory.length > HISTORY_LIMIT) {
+                drawHistory.pop();
+            }
 
             log('DRAW', `ID=${id} | 15 números sorteados`);
 
@@ -175,7 +188,7 @@ function handleDraw(req, res) {
                 total: CONFIG.DRAW_COUNT,
                 universo: CONFIG.UNIVERSE,
                 numeros,
-                timestamp: new Date().toISOString()
+                timestamp
             });
         } catch (error) {
             log('ERROR', error.message);
@@ -227,6 +240,15 @@ function handleRequest(req, res) {
             });
 
             res.end(content);
+        });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/history') {
+        return respond(res, 200, {
+            success: true,
+            total: drawHistory.length,
+            limite: HISTORY_LIMIT,
+            sorteios: drawHistory
         });
     }
 

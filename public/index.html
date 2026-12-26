@@ -1,15 +1,12 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GkSorte</title>
+<title>GkSorte 2.0.0</title>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -22,35 +19,27 @@ body {
     padding: 30px 15px;
 }
 
-.container {
-    width: 100%;
-    max-width: 650px;
-}
+.container { width: 100%; max-width: 650px; }
 
 header {
     text-align: center;
     margin-bottom: 30px;
 }
 
-header h1 {
-    font-size: 32px;
-    margin-bottom: 8px;
-}
-
-header p {
-    color: #94a3b8;
-}
+header h1 { font-size: 32px; margin-bottom: 8px; }
+header p { color: #94a3b8; }
 
 .status {
     color: #4ade80;
     font-size: 13px;
 }
 
-.panel {
+.panel, .history-panel {
     background: #151e32;
     padding: 24px;
     border-radius: 18px;
     border: 1px solid #26334c;
+    margin-bottom: 20px;
 }
 
 .info {
@@ -121,6 +110,66 @@ button:disabled {
     font-size: 14px;
 }
 
+.history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.history-header h2 {
+    font-size: 20px;
+    margin: 0;
+}
+
+.history-count {
+    color: #4ade80;
+    font-size: 12px;
+}
+
+.history-item {
+    background: #0b1020;
+    border: 1px solid #26334c;
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 12px;
+}
+
+.history-meta {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: #94a3b8;
+    font-size: 12px;
+    margin-bottom: 12px;
+}
+
+.history-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.history-number {
+    background: #166534;
+    color: white;
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.empty-history, .history-error {
+    text-align: center;
+    color: #94a3b8;
+    padding: 20px 5px;
+    font-size: 14px;
+}
+
+.history-error { color: #f87171; }
+
 footer {
     text-align: center;
     color: #64748b;
@@ -131,6 +180,7 @@ footer {
 @media(max-width: 400px) {
     .grid { gap: 7px; }
     .number { min-height: 53px; }
+    .panel, .history-panel { padding: 17px; }
 }
 </style>
 </head>
@@ -141,7 +191,7 @@ footer {
 <header>
     <h1>GkSorte</h1>
     <p>Sistema de sorteio aleatório</p>
-    <div class="status">● SISTEMA ONLINE</div>
+    <div class="status">● SISTEMA ONLINE · VERSÃO 2.0.0</div>
 </header>
 
 <main class="panel">
@@ -167,8 +217,21 @@ footer {
 
 </main>
 
+<section class="history-panel">
+
+    <div class="history-header">
+        <h2>Histórico de sorteios</h2>
+        <span class="history-count" id="historyCount">0/50</span>
+    </div>
+
+    <div id="historyList" class="empty-history">
+        Carregando histórico...
+    </div>
+
+</section>
+
 <footer>
-    GkSorte · Execução local
+    GkSorte 2.0.0 · Execução local
 </footer>
 
 </div>
@@ -177,8 +240,12 @@ footer {
 const grid = document.getElementById('grid');
 const result = document.getElementById('result');
 const drawButton = document.getElementById('drawButton');
+const historyList = document.getElementById('historyList');
+const historyCount = document.getElementById('historyCount');
 
 let numerosSorteados = [];
+let bloqueioAte = 0;
+let temporizadorBloqueio = null;
 
 function renderizar() {
     grid.innerHTML = '';
@@ -190,12 +257,117 @@ function renderizar() {
             (numerosSorteados.includes(n) ? ' selected' : '');
 
         elemento.textContent = String(n).padStart(2, '0');
-
         grid.appendChild(elemento);
     }
 }
 
+function formatarData(timestamp) {
+    const data = new Date(timestamp);
+
+    if (Number.isNaN(data.getTime())) {
+        return 'Data indisponível';
+    }
+
+    return data.toLocaleString('pt-BR');
+}
+
+async function carregarHistorico() {
+    historyList.className = 'empty-history';
+    historyList.textContent = 'Carregando histórico...';
+
+    try {
+        const resposta = await fetch('/api/history', {
+            cache: 'no-store'
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok || !dados.success ||
+            !Array.isArray(dados.sorteios)) {
+            throw new Error('Não foi possível carregar o histórico.');
+        }
+
+        historyCount.textContent =
+            `${dados.total}/${dados.limite}`;
+
+        if (dados.sorteios.length === 0) {
+            historyList.className = 'empty-history';
+            historyList.textContent = 'Nenhum sorteio registrado ainda.';
+            return;
+        }
+
+        historyList.className = '';
+        historyList.innerHTML = '';
+
+        dados.sorteios.forEach((sorteio, index) => {
+            const item = document.createElement('article');
+            item.className = 'history-item';
+
+            const meta = document.createElement('div');
+            meta.className = 'history-meta';
+
+            const identificacao = document.createElement('span');
+            identificacao.textContent =
+                `Sorteio #${dados.total - index}`;
+
+            const horario = document.createElement('span');
+            horario.textContent = formatarData(sorteio.timestamp);
+
+            meta.append(identificacao, horario);
+
+            const numeros = document.createElement('div');
+            numeros.className = 'history-numbers';
+
+            if (Array.isArray(sorteio.numeros)) {
+                sorteio.numeros.forEach(numero => {
+                    const elemento = document.createElement('span');
+                    elemento.className = 'history-number';
+                    elemento.textContent =
+                        String(numero).padStart(2, '0');
+                    numeros.appendChild(elemento);
+                });
+            }
+
+            item.append(meta, numeros);
+            historyList.appendChild(item);
+        });
+
+    } catch (erro) {
+        historyList.className = 'history-error';
+        historyList.textContent = erro.message;
+        historyCount.textContent = 'Indisponível';
+    }
+}
+
+function aplicarBloqueio(segundos) {
+    bloqueioAte = Date.now() + segundos * 1000;
+
+    clearInterval(temporizadorBloqueio);
+
+    function atualizarContagem() {
+        const restante = Math.ceil(
+            (bloqueioAte - Date.now()) / 1000
+        );
+
+        if (restante <= 0) {
+            clearInterval(temporizadorBloqueio);
+            drawButton.disabled = false;
+            drawButton.textContent = 'SORTEAR 15 NÚMEROS';
+            result.textContent = 'Você já pode realizar outro sorteio.';
+            return;
+        }
+
+        drawButton.disabled = true;
+        drawButton.textContent = `AGUARDE ${restante}S`;
+    }
+
+    atualizarContagem();
+    temporizadorBloqueio = setInterval(atualizarContagem, 250);
+}
+
 async function sortear() {
+    if (Date.now() < bloqueioAte) return;
+
     drawButton.disabled = true;
     drawButton.textContent = 'SORTEANDO...';
 
@@ -210,14 +382,29 @@ async function sortear() {
 
         const dados = await resposta.json();
 
+        if (resposta.status === 429) {
+            const espera = Number(
+                resposta.headers.get('Retry-After')
+            ) || 60;
+
+            aplicarBloqueio(espera);
+
+            throw new Error(
+                `Limite de sorteios atingido. Aguarde ${espera} segundos.`
+            );
+        }
+
         if (!resposta.ok || !dados.success) {
-            throw new Error('Falha no sorteio.');
+            throw new Error(dados.message || 'Falha no sorteio.');
         }
 
         if (
+            !Array.isArray(dados.numeros) ||
             dados.numeros.length !== 15 ||
             new Set(dados.numeros).size !== 15 ||
-            dados.numeros.some(n => !Number.isInteger(n) || n < 1 || n > 25)
+            dados.numeros.some(n =>
+                !Number.isInteger(n) || n < 1 || n > 25
+            )
         ) {
             throw new Error('Resultado inválido.');
         }
@@ -228,11 +415,15 @@ async function sortear() {
         result.textContent =
             'SORTEIO CONCLUÍDO · 15 NÚMEROS';
 
+        await carregarHistorico();
+
     } catch (erro) {
         result.textContent = 'Erro: ' + erro.message;
     } finally {
-        drawButton.disabled = false;
-        drawButton.textContent = 'SORTEAR 15 NÚMEROS';
+        if (Date.now() >= bloqueioAte) {
+            drawButton.disabled = false;
+            drawButton.textContent = 'SORTEAR 15 NÚMEROS';
+        }
     }
 }
 
@@ -255,7 +446,7 @@ async function copiar() {
 }
 
 renderizar();
+carregarHistorico();
 </script>
 </body>
 </html>
-

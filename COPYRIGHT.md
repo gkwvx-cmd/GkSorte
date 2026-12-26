@@ -9,7 +9,7 @@ Todos os direitos reservados.
 **Titular:** gkwvx-cmd
 **Natureza:** Pessoa física
 **Projeto:** GkSorte
-**Versão:** 1.0.0
+**Versão do software:** 2.0.0
 **Licença:** GkSorte Proprietary License v1.0.0
 
 O GkSorte é um projeto independente.
